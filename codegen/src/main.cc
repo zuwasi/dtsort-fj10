@@ -28,8 +28,16 @@ void generate_sorter(const std::string &baseName, const std::string &mode) {
             << ") for N=" << (int)N << "...\n";
 
   // 1. Get Solutions
-  std::cout << "Initializing Solutions..." << std::flush;
-  auto &solutions = Solutions<N>::getInstance();
+  std::unique_ptr<Solutions<N>> groupSolutions;
+  if (isGsMode(mode)) {
+    std::cout << "Initializing Group-Sorted Solutions..." << std::flush;
+    groupSolutions =
+        std::make_unique<Solutions<N>>(parseGsGroups(mode));
+  } else {
+    std::cout << "Initializing Solutions..." << std::flush;
+  }
+  auto &solutions =
+      groupSolutions ? *groupSolutions : Solutions<N>::getInstance();
   std::cout << " Done. (" << solutions.all.size() << " perms)\n";
 
   // 2. Build or Load Tree
@@ -41,7 +49,7 @@ void generate_sorter(const std::string &baseName, const std::string &mode) {
   if (dtIn.good()) {
     dtIn.close();
     std::cout << "  Found existing " << dtPath << ", loading..." << std::flush;
-    root = DTGenerator<N>::load(dtPath);
+    root = DTGenerator<N>::load(dtPath, solutions.all.size());
     if (root) {
       std::cout << " Done. (Loaded from cache)\n";
     } else {
@@ -62,18 +70,8 @@ void generate_sorter(const std::string &baseName, const std::string &mode) {
         partial.set(idx, false);
       }
 
-      for (size_t i = 0; i < solutions.all.size(); ++i) {
-        bool ok = true;
-        for (size_t idx : gsIndices) {
-          if (solutions.all[i]
-                  .data[idx]) { // If intra-group element is out of order, skip
-            ok = false;
-            break;
-          }
-        }
-        if (ok)
-          candidates.push_back(i);
-      }
+      candidates.resize(solutions.all.size());
+      std::iota(candidates.begin(), candidates.end(), 0);
       std::cout << "  Building Decision Tree (Group-Sorted " << mode
                 << ", candidates=" << candidates.size() << ")..." << std::flush;
     } else {

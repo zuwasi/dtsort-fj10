@@ -54,15 +54,24 @@ target_include_directories(test-dt-stable-sort PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+# Exhaustive verification for the experimental N=10 Ford-Johnson kernel
+add_executable(test-ford-johnson src/test_ford_johnson.cc)
+target_link_libraries(test-ford-johnson PRIVATE dt_stable_sort)
+target_include_directories(test-ford-johnson PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
 
 # Enable warnings
 if(MSVC)
     target_compile_options(dtsort-codegen PRIVATE /W4)
+    target_compile_options(test-ford-johnson PRIVATE /W4)
 else()
     target_compile_options(dtsort-codegen PRIVATE -Wall -Wextra -pedantic)
     target_compile_options(dtsort-verify PRIVATE -Wall -Wextra -pedantic)
     target_compile_options(dtsort-verify-em PRIVATE -Wall -Wextra -pedantic)
     target_compile_options(dtsort-verify-am PRIVATE -Wall -Wextra -pedantic)
+    target_compile_options(test-ford-johnson PRIVATE -Wall -Wextra -pedantic)
 endif()
 
 # Testing
@@ -71,6 +80,9 @@ enable_testing()
 # Internal Unit Tests
 add_test(NAME UnitTests COMMAND dtsort-verify --unit-tests)
 set_tests_properties(UnitTests PROPERTIES LABELS "unit")
+
+add_test(NAME FordJohnsonN10 COMMAND test-ford-johnson)
+set_tests_properties(FordJohnsonN10 PROPERTIES LABELS "ford-johnson;full")
 
 # Statistical Verification Tests (N=2..9)
 # Fast: Permutation sorting check only
@@ -177,5 +189,3 @@ add_dependencies(test-dt-stable-sort generate)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/research")
     add_subdirectory(research)
 endif()
-
-

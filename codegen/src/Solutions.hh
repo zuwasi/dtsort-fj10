@@ -3,7 +3,9 @@
 #include "PermMatrix.hh"
 #include "consts.hh"
 #include "debug.hh"
+#include <algorithm>
 #include <bitset>
+#include <stdexcept>
 #include <unordered_map>
 #include <vector>
 
@@ -29,6 +31,45 @@ public:
     return instance;
   }
 
+  /** Build only the permutations compatible with pre-sorted groups. */
+  explicit Solutions(const std::vector<int> &groups) {
+    int total = 0;
+    size_t solutionCount = FACTORIAL[N];
+    for (int groupSize : groups) {
+      if (groupSize <= 0 || total + groupSize > N)
+        throw std::invalid_argument("invalid group-sorted layout");
+      total += groupSize;
+      solutionCount /= FACTORIAL[groupSize];
+    }
+    if (groups.empty() || total != N)
+      throw std::invalid_argument("group sizes must sum to N");
+
+    std::vector<N_t> rankGroups;
+    std::vector<int> offsets;
+    rankGroups.reserve(N);
+    offsets.reserve(groups.size());
+
+    int offset = 0;
+    for (size_t group = 0; group < groups.size(); ++group) {
+      offsets.push_back(offset);
+      rankGroups.insert(rankGroups.end(), groups[group], (N_t)group);
+      offset += groups[group];
+    }
+
+    all.reserve(solutionCount);
+    do {
+      Digits<N> perm;
+      std::vector<int> next(groups.size(), 0);
+      for (N_t rank = 0; rank < N; ++rank) {
+        N_t group = rankGroups[rank];
+        perm.data[offsets[group] + next[group]++] = rank;
+      }
+      all.emplace_back(perm);
+    } while (std::next_permutation(rankGroups.begin(), rankGroups.end()));
+
+    counts.assign(all.size(), 1);
+  }
+
   /** holds all permutations (solutions) */
   std::vector<PermMatrix<N>> all;
 
@@ -43,11 +84,11 @@ public:
    * - Input [1, 2, 1] maps to permutation (0, 2, 1) (stable sort semantics).
    *
    * The `counts` array stores how many of the N^N variations result in each of
-   * the N! permutations. This is used to weight the decision tree splits: we
-   * prefer splits that balance the *number of variations* (probability mass),
-   * not just the number of permutations.
+   * the N! permutations in the full solution set. Compact group-sorted sets
+   * use uniform weights. This is used to report the probability mass on each
+   * side of a split.
    */
-  std::vector<size_t> counts = std::vector<size_t>(FACTORIAL[N], 0);
+  std::vector<size_t> counts;
 
   /***
    * Evaluates a potential split by simulating a comparison question.
@@ -82,7 +123,6 @@ public:
     // already valid given the path to this node). We don't need to check other
     // bits of `partial` because logic guarantees they already match.
 
-    auto &all = Solutions::getInstance().all;
     for (size_t i : input) {
       if (all[i].data[index]) { // matches true (bit is 1)
         result.trueSet.push_back(i);
@@ -115,6 +155,7 @@ private:
       tmp[all.back().data] = 1; // Mark as seen
     } while (perm.setNextPermutation());
     Debugn("Adding all permutations... Added " << all.size());
+    counts.assign(all.size(), 0);
 
     // Phase 2: Count variations (N^N)
     // We iterate through every possible sequence of length N (values 0..N-1).

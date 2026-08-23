@@ -22,7 +22,8 @@ public:
   }
 
   // Static helper for loading (Parser logic)
-  static std::unique_ptr<DTNode<N>> load(const std::string &path) {
+  static std::unique_ptr<DTNode<N>> load(const std::string &path,
+                                         size_t solutionCount) {
     std::ifstream in(path);
     if (!in.is_open()) {
       std::cerr << "Error: Could not open " << path << " for reading.\n";
@@ -73,6 +74,11 @@ public:
       } else if (type == "LEAF") {
         int permIdx;
         ss >> permIdx; // PermID
+        if (permIdx < 0 || (size_t)permIdx >= solutionCount) {
+          std::cerr << "Ignoring incompatible decision-tree cache " << path
+                    << ".\n";
+          return nullptr;
+        }
         // Skip PERM string and CYCLE string
         std::string permStr, cycleStr;
         ss >> permStr;

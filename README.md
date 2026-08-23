@@ -1,4 +1,59 @@
-# dtsort
+# dtsort-fj10
+
+**A compact-codegen and comparison-optimal N=10 experimental derivative of
+[Michal Šrajer's dtsort](https://github.com/michals/dtsort).**
+
+This repository preserves the upstream project and adds two focused
+experiments:
+
+1. **Direct group-sorted generation** — `gs55` now constructs the 252 valid
+   interleavings directly instead of constructing all 3,628,800 permutations
+   and filtering them afterward.
+2. **Stable Ford–Johnson for exactly 10 elements** — an opt-in header-only
+   kernel that guarantees at most 22 comparator calls, including duplicate
+   inputs, while moving payloads only in one final permutation.
+
+## What improved
+
+Measurements below were collected on the same Windows/GCC 15 machine. They
+compare this branch with upstream commit
+[`9fc0f25`](https://github.com/michals/dtsort/commit/9fc0f253ce5234be08a535765cf4895be20c128a).
+
+| Metric | Upstream GS55 | This repository | Change |
+|---|---:|---:|---:|
+| Generator solutions constructed | 3,628,800 | 252 | 14,400× fewer |
+| Clean GS55 generation | 2.46 s | 13.3 ms | 185× faster |
+| Generator peak memory | 342.6 MiB | 5.9 MiB | 58× lower |
+| Worst-case comparisons | 23 | 22 (Ford–Johnson) | one fewer |
+| Compiled kernel text | 26,500 B | 10,708 B | 59.6% smaller |
+
+The tradeoff is important: the Ford–Johnson kernel minimizes comparisons and
+code size, **not integer-sort latency**. In a local adaptive-mode benchmark it
+was about 2.1× slower than GS55 on random integers. Therefore the original
+GS55 kernel remains the default; Ford–Johnson is opt-in for expensive
+comparators, strict comparison budgets, and experimentation.
+
+```cpp
+#include <array>
+#include <functional>
+
+#include "dtsort10_fj.hh"
+
+std::array<int, 10> values = {4, 1, 8, 0, 6, 3, 9, 2, 7, 5};
+dtsort10fj(values.begin(), values.end(), std::less<int>{});
+```
+
+The exhaustive test checks all 10! distinct permutations, 3¹⁰ ternary
+duplicate inputs, stability, custom comparators, move-only payloads, and the
+22-comparison bound:
+
+```bash
+cmake -S codegen -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target test-ford-johnson
+ctest --test-dir build -R FordJohnsonN10 --output-on-failure
+```
+
+## Upstream dtsort documentation
 
 **A decision-tree based stable sort that beats `std::stable_sort`. Header-only. Drop-in.**
 

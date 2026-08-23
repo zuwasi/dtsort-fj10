@@ -20,7 +20,7 @@ inline std::vector<int> parseGsGroups(const std::string &mode) {
     return {};
   std::vector<int> groups;
   for (size_t i = 2; i < mode.size(); ++i) {
-    if (!std::isdigit(mode[i]))
+    if (!std::isdigit(static_cast<unsigned char>(mode[i])) || mode[i] == '0')
       return {};
     groups.push_back(mode[i] - '0');
   }
